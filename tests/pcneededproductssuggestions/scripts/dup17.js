@@ -1,0 +1,22 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1500, height: 1000 } });
+  p.setDefaultTimeout(20000);
+  await p.goto('http://localhost:8017/admin123/');
+  await p.fill('#email', 'demo@prestashop.com'); await p.fill('#passwd', 'prestashop_demo');
+  await Promise.all([p.waitForNavigation(), p.click('#submit_login')]);
+  const prod = await p.locator('a[href*="sell/catalog/products"]:not([href*="new"])').first().getAttribute('href');
+  await p.goto(new URL(prod, p.url()).href);
+  const row = p.locator('tr', { has: p.locator('a', { hasText: /^Hummingbird printed t-shirt$/ }) }).first();
+  console.log('rows', await row.count());
+  await row.locator('.dropdown-toggle').last().click();
+  await p.screenshot({ path: __dirname + '/out/dup17-menu.png' });
+  const dup = row.locator('.dropdown-menu a:has-text("Duplicate")').first();
+  console.log('dup links', await dup.count(), await dup.getAttribute('onclick').catch(() => ''), await dup.getAttribute('href').catch(() => ''));
+  await Promise.all([p.waitForNavigation({ timeout: 60000 }).catch(() => {}), dup.click()]);
+  await p.waitForLoadState('networkidle').catch(() => {});
+  console.log('url', p.url().slice(0, 120));
+  console.log('alerts', (await p.locator('.alert').allInnerTexts()).join(' | ').slice(0, 400));
+  await p.screenshot({ path: __dirname + '/out/dup17.png' });
+  await b.close();
+})().catch((e) => console.log('ERR', e.message.split('\n')[0]));
